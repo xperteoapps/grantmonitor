@@ -1,0 +1,48 @@
+name: DB migrate (prod)
+
+# CLAUDE.md §5: `db:migrate` tylko przez CI. Uruchamiane po merge zmian w migracjach do main
+# albo ręcznie (workflow_dispatch) — np. pierwsze wgranie schematu przed merge.
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/migrations/**']
+  workflow_dispatch:
+
+concurrency:
+  group: db-migrate-prod
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Strażnik migracji
+        run: pnpm check:migrations
+
+      - name: Link projektu
+        run: pnpm exec supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Plan (dry run)
+        run: pnpm exec supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Migracje
+        run: pnpm exec supabase db push --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Typy z prod zgodne z repo (CLAUDE.md §3.3)
+        run: |
+          pnpm db:types:prod
+          git diff --exit-code src/lib/db/types.ts || (echo "::warning::typy z prod różnią się od repo — uruchom pnpm db:types" )
