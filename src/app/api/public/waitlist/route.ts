@@ -35,6 +35,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ status }, { status: STATUS[r.outcome] });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    console.error('[waitlist] failed:', msg);
     await alert({
       key: 'waitlist-failed',
       severity: 'critical',
