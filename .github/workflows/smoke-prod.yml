@@ -1,0 +1,32 @@
+name: Smoke prod
+
+# CLAUDE.md §3.1: zadanie jest Done dopiero po smoke teście żywego grantmonitor.pl.
+# Odpala się po udanym deployu produkcyjnym Vercel albo ręcznie.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: pnpm smoke:prod
+        env:
+          SMOKE_BASE_URL: https://grantmonitor.pl
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm smoke:prod | tee smoke.md; exit ${PIPESTATUS[0]}
+      - name: Wynik w podsumowaniu joba
+        if: always()
+        run: cat smoke.md >> "$GITHUB_STEP_SUMMARY" || true

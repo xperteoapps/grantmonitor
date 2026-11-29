@@ -18,7 +18,17 @@ Wyszukiwarka wszystkich dotacji UE i krajowych dla firm w Polsce, z dopasowaniem
 | `supabase/migrations/20261201000001_core_schema.sql` | Schemat bazowy z RLS | zwalidowany na Postgres 16 + pgvector; testy w `tests/db/` |
 | `prompts/extraction.v1.md` + `extraction.schema.json` | Prompt i schemat ekstrakcji | v1 do ewaluacji w F1 |
 | `scripts/check-migrations.mjs` | Strażnik bezpieczeństwa migracji (CI) | działa (test pozytywny i negatywny) |
-| `scripts/test-db-local.sh`, `tests/db/` | Migracje na czystej bazie + smoke RLS | działa |
+| `tests/db/` | Testy RLS/RPC na lokalnym Supabase (vitest) | F0 |
 | `data/sources.seed.json` | Pierwsze 15 źródeł + TODO | DRAFT, URL-e do weryfikacji GET |
 | `.claude/commands/` | `/smoke-prod`, `/nowe-zrodlo`, `/audyt-kalibracyjny`, `/raport-zadania` | gotowe |
-| `.github/workflows/ci.yml`, `vercel.json`, `.env.example` | CI, crony, zmienne | do dopasowania po scaffoldzie Next.js |
+| `.github/workflows/ci.yml`, `vercel.json`, `.env.example` | CI (Supabase lokalnie, testy RLS, build + skan sekretów), crony, zmienne | F0 |
+| `src/` | Next.js 16: strona „Wkrótce” + lista (double opt-in), auth magic link, `/app/admin/health`, `/api/cron/*`, `/api/worker/*`, biblioteki (`sanitize`, `nip`, `call-number`, `ai/client`, `alerts`) | F0 |
+
+## Lokalnie
+
+```bash
+pnpm install
+pnpm db:start          # Supabase w Dockerze (migracje z supabase/migrations)
+pnpm test --run        # unit + testy bazy (RLS, kolejki, zgody, ai_calls)
+pnpm dev
+```

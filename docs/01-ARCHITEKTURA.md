@@ -60,12 +60,13 @@ flowchart LR
 | `/api/worker/notify` | Alerty i digesty e-mail przez Resend, z deduplikacją `email_deliveries` | — |
 | `/api/public/nip-check` | Walidacja NIP, wzbogacenie (cache 30 dni), dopasowanie, zwrot wyników | Nie zapisuje leada bez zgody |
 | `/api/public/lead` | Formularz leada: honeypot, rate-limit, idempotencja, RPC `submit_lead()` | — |
-| `pg_cron` | Archiwizacja wygasłych naborów, czyszczenie logów, `pipeline_health` snapshot co godzinę | Nie woła HTTP aplikacji (unikamy podwójnych schedulerów) |
+| `/api/cron/health-alerts` (co godzinę o :10) | Progi alertów z §6 na podstawie `pipeline_health` → `src/lib/alerts.ts` | Nie liczy metryk (robi to pg_cron) |
+| `pg_cron` | `pipeline-health-hourly` (:05), `archive-expired-calls-daily` (02:15 UTC), `purge-technical-logs-daily` (02:45 UTC) | Nie woła HTTP aplikacji (unikamy podwójnych schedulerów) |
 | n8n | Webhooki z bazy (`lead.qualified`, `lead.sold`, `call.new_hot`) → Slack/Sheets/e-mail, pipeline kreacji Higgsfield | Zero zapisu do tabel danych |
 
 **Dlaczego Vercel Cron + pgmq zamiast n8n jako schedulera:** w funduszeszkoleniowe.pl logika w nodach n8n rosła bez testów, workflow zapisany ≠ opublikowany kosztował 3 dni harvestera, a polling pustej kolejki co minutę spalał limit wykonań. Tu cała logika jest w kodzie z testami; n8n reaguje tylko na zdarzenia.
 
-**Limity czasu funkcji:** każdy job ma budżet ≤ 60 s. Worker bierze z kolejki tyle jobów, ile zmieści w ~4 min, i kończy. Duży PDF > 60 s → dzielimy (strony) albo przenosimy do Supabase Edge Function. Sprawdź aktualny limit `maxDuration` dla planu Vercel przed konfiguracją.
+**Limity czasu funkcji:** każdy job ma budżet ≤ 60 s. Worker bierze z kolejki tyle jobów, ile zmieści w ~4 min, i kończy. Duży PDF > 60 s → dzielimy (strony) albo przenosimy do Supabase Edge Function. Workery: `maxDuration = 300`, budżet `WORKER_BATCH_SECONDS=240` (ADR-002a — rzeczywisty limit potwierdzić `vercel inspect --json` po deployu).
 
 ## 3. Środowiska
 
@@ -92,7 +93,7 @@ Patrz `.env.example`. Zasada: klucze serwerowe bez prefiksu `NEXT_PUBLIC_`. `SUP
 | OCR / PDF | `ANTHROPIC_MODEL_EXTRACTION` (PDF natywnie) | plik | tekst |
 
 - Każde wywołanie zapisuje wiersz w `ai_calls`: model, tokeny in/out, koszt, latencja, status HTTP, kod błędu providera, `prompt_version`.
-- Dzienny budżet kosztów (`AI_DAILY_BUDGET_PLN`) — po przekroczeniu worker przechodzi w tryb tylko-triage i wysyła alert.
+- Dzienny budżet kosztów (`AI_DAILY_BUDGET_USD`, doba UTC — ADR-013) — po przekroczeniu worker przechodzi w tryb tylko-triage i wysyła alert.
 - Prompt caching dla stałej części promptu.
 - Zmiana promptu = nowy plik `prompts/extraction.vN.md` + bump `prompt_version`; ewaluacja na zbiorze `tests/fixtures/extraction/` przed wdrożeniem.
 

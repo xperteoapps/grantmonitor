@@ -1,26 +1,66 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/cron/schedule-crawl", "schedule": "*/15 * * * *" },
-    { "path": "/api/worker/crawl", "schedule": "*/2 * * * *" },
-    { "path": "/api/worker/parse-doc", "schedule": "*/5 * * * *" },
-    { "path": "/api/worker/extract", "schedule": "*/3 * * * *" },
-    { "path": "/api/worker/enrich", "schedule": "*/5 * * * *" },
-    { "path": "/api/worker/notify", "schedule": "*/10 * * * *" },
-    { "path": "/api/cron/daily-digest", "schedule": "30 5 * * *" }
+    {
+      "path": "/api/cron/schedule-crawl",
+      "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/worker/crawl",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/worker/parse-doc",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/worker/extract",
+      "schedule": "*/3 * * * *"
+    },
+    {
+      "path": "/api/worker/enrich",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/worker/notify",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/health-alerts",
+      "schedule": "10 * * * *"
+    },
+    {
+      "path": "/api/cron/daily-digest",
+      "schedule": "30 5 * * *"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
       ]
     }
   ],
-  "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "www.grantmonitor.pl" }], "destination": "https://grantmonitor.pl/:path*", "permanent": true }
-  ]
+  "framework": "nextjs",
+  "regions": ["fra1"]
 }

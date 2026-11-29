@@ -36,3 +36,7 @@ Każdy wiersz to realny incydent z budowy funduszeszkoleniowe.pl (lipiec–listo
 | 30 | Duże researche ginęły przy kompaktowaniu sesji | Powtórna praca | Research najpierw do pliku w repo | CLAUDE.md §3.15 |
 | 31 | Parytet limitów planów kod ↔ baza łatwo się rozjeżdżał | Ryzyko błędnych uprawnień | Test parytetu `plans.ts` vs tabela limitów w bazie, obie strony w jednym PR | 04 §5 |
 | 32 | Darmowe konta → ryzyko wielu kont na jedną firmę | Obejście limitów | Unikalny NIP organizacji + potwierdzony e-mail przed panelem | migracja 0001 |
+| 33 | (Grant Monitor F0) Grant kolumnowy na `documents` tylko dla `anon` — `authenticated` miał grant tabelowy | Każdy zalogowany bez roli czytałby `parsed_text` | Kolumnowe granty dla **obu** ról + test RLS „authenticated bez roli” | migracja 0001, tests/db/rls.test.ts |
+| 34 | (Grant Monitor F0) Trigger historii pisał do tabeli bez polityki INSERT, test SQL jechał jako superuser | UPDATE naboru przez weryfikatora by padał na produkcji | Testy RLS przez PostgREST z prawdziwymi rolami (nie superuser); trigger `SECURITY DEFINER` z uzasadnieniem | ADR-011 |
+| 35 | (Grant Monitor F0) Append-only przez trigger wierszowy nie chroni przed `TRUNCATE` | Dowód zgód do skasowania jednym poleceniem | Trigger `before truncate` + REVOKE TRUNCATE dla ról klienckich + test | migracja 0001 |
+
