@@ -33,11 +33,8 @@ await check('GET / → 200', async () => {
 if (/^https:\/\/(www\.)?grantmonitor\.pl$/.test(BASE)) {
   // Jeden host kanoniczny: drugi (apex albo www) przekierowuje na niego stałym przekierowaniem (301/308).
   await check('apex/www → jeden host kanoniczny (stałe przekierowanie)', async () => {
-    const [apex, www] = await Promise.all(
-      ['https://grantmonitor.pl/', 'https://www.grantmonitor.pl/'].map((u) =>
-        fetch(u, { redirect: 'manual' }),
-      ),
-    );
+    const apex = await fetch('https://grantmonitor.pl/', { redirect: 'manual' });
+    const www = await fetch('https://www.grantmonitor.pl/', { redirect: 'manual' });
     const perm = (s: number) => s === 301 || s === 308;
     const apexToWww =
       perm(apex.status) &&
