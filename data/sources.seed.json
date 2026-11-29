@@ -1,0 +1,158 @@
+{
+  "_meta": {
+    "version": "2026-11-29",
+    "status": "DRAFT — żaden URL nie jest jeszcze zweryfikowany curl-em GET. Wszystkie wpisy wchodzą do bazy jako status='draft', scope_approved=false.",
+    "rule": "Zatwierdzenie każdego źródła osobno, wg checklisty z docs/03-PIPELINE-DANYCH.md §2. Brak hurtowego zatwierdzania.",
+    "discovery": "Brakujące programy regionalne: zacznij od listy harmonogramów na portalu FE (wpis 'fe-harmonogramy-lista') — linkuje do harmonogramów wszystkich programów. Wynik researchu zapisz w data/research/ PRZED seedem."
+  },
+  "sources": [
+    {
+      "key": "fe-harmonogramy-lista",
+      "name": "Portal FE — lista harmonogramów naborów wszystkich programów",
+      "program_code": null,
+      "url": "https://funduszeeuropejskie.gov.pl/nabory-wnioskow/harmonogramy-naborow-fe",
+      "source_kind": "schedule_page",
+      "check_interval_minutes": 720,
+      "note": "Punkt wyjścia do odkrycia harmonogramów 2021-2027 (krajowe + 16 regionalnych)."
+    },
+    {
+      "key": "fe-lista-naborow-kontrolna",
+      "name": "Portal FE — lista ogłoszeń o naborach (lista kontrolna kompletności)",
+      "program_code": null,
+      "url": "https://www.funduszeunijne.gov.pl/strony/skorzystaj/nabory/",
+      "source_kind": "control_aggregator",
+      "check_interval_minutes": 360,
+      "note": "NIE tworzy naborów — służy do audytu kompletności. Filtry: województwo, program (w tym KPO, Interreg), temat, status. Brak API/eksportu."
+    },
+    {
+      "key": "feng-harmonogram",
+      "name": "FENG — harmonogram naborów",
+      "program_code": "FENG",
+      "url": "https://funduszeeuropejskie.gov.pl/nabory-wnioskow/harmonogramy-naborow-fe/harmonogram-naborow-w-programie-fundusze-europejskie-dla-nowoczesnej-gospodarki-1",
+      "source_kind": "schedule_page",
+      "check_interval_minutes": 720,
+      "note": "Harmonogram linkuje do pliku; pobierz plik do documents (doc_role=schedule)."
+    },
+    {
+      "key": "parp-harmonogram",
+      "name": "PARP — harmonogram naborów",
+      "program_code": "FENG",
+      "institution": "PARP",
+      "url": "https://www.parp.gov.pl/harmonogram-naborow",
+      "source_kind": "call_list",
+      "check_interval_minutes": 360,
+      "note": "Lista trwających naborów z datą startu i końca. PARP obsługuje też FERS i FEPW."
+    },
+    {
+      "key": "ncbr-harmonogram",
+      "name": "NCBR — harmonogram konkursów (strona roczna)",
+      "program_code": "FENG",
+      "institution": "NCBR",
+      "url": "https://www.gov.pl/web/ncbr/harmonogram-konkursow-2025",
+      "source_kind": "schedule_page",
+      "check_interval_minutes": 720,
+      "note": "URL roczny — sprawdź, czy istnieje strona na 2026/2027 i ustaw właściwą. Zawiera też linki do konkursów krajowych NCBR."
+    },
+    {
+      "key": "nfosigw-nabory",
+      "name": "NFOŚiGW — nabory wniosków",
+      "program_code": "NFOSIGW",
+      "institution": "NFOŚiGW",
+      "url": "https://www.gov.pl/web/nfosigw/nabory-wnioskow4",
+      "source_kind": "call_list",
+      "check_interval_minutes": 360,
+      "note": "Lista paginowana (?page=N). Obejmuje FEnIKS (FENX.*), KPO i programy krajowe. Osobna strona nabory zakończone."
+    },
+    {
+      "key": "nfosigw-zakonczone",
+      "name": "NFOŚiGW — nabory zakończone (tabela z naborami planowanymi i ciągłymi)",
+      "program_code": "NFOSIGW",
+      "institution": "NFOŚiGW",
+      "url": "https://www.gov.pl/web/nfosigw/nabory-zakonczone",
+      "source_kind": "call_list",
+      "check_interval_minutes": 720,
+      "note": "Tabela zawiera też nabory planowane (np. przeniesione na 2027)."
+    },
+    {
+      "key": "cppc",
+      "name": "CPPC — nabory (FERC, FERS, KPO)",
+      "program_code": "FERC",
+      "institution": "CPPC",
+      "url": "https://www.gov.pl/web/cppc",
+      "source_kind": "news_list",
+      "check_interval_minutes": 360,
+      "note": "Strona główna — znajdź podstronę 'Nabory' i ustaw ją jako URL źródła."
+    },
+    {
+      "key": "fers-harmonogram",
+      "name": "FERS — harmonogram (strona programu)",
+      "program_code": "FERS",
+      "url": "https://rozwojspoleczny.gov.pl/dokumenty/harmonogram/",
+      "source_kind": "schedule_page",
+      "check_interval_minutes": 720,
+      "note": "Zweryfikować — w informatorze opolskim link podpisano jako harmonogram FERC; ustal właściwy program."
+    },
+    {
+      "key": "arimr-nabory",
+      "name": "ARiMR — nabory (PS WPR, FE dla Rybactwa)",
+      "program_code": "PSWPR",
+      "institution": "ARiMR",
+      "url": "https://www.gov.pl/web/arimr/nabory2",
+      "source_kind": "call_list",
+      "check_interval_minutes": 720,
+      "note": "Fala 2. Harmonogram roczny publikowany jako załącznik PDF."
+    },
+    {
+      "key": "inwestycje-rozwoj-aktualnosci",
+      "name": "MFiPR — miesięczne zestawienia naborów FE i KPO",
+      "program_code": null,
+      "url": "https://www.gov.pl/web/inwestycje-rozwoj",
+      "source_kind": "control_aggregator",
+      "check_interval_minutes": 720,
+      "note": "Wpisy typu 'Sierpniowe nabory z Funduszy Europejskich i KPO' — dodatkowa lista kontrolna."
+    },
+    {
+      "key": "fel-lubelskie",
+      "name": "FE dla Lubelskiego 2021-2027",
+      "program_code": "FELU",
+      "url": "https://funduszeue.lubelskie.pl",
+      "source_kind": "news_list",
+      "check_interval_minutes": 360,
+      "note": "Ustal podstronę harmonogramu i listy naborów. Aktualizacje harmonogramu publikowane jako DOCX 'opis zmian'."
+    },
+    {
+      "key": "feo-opolskie-harmonogram",
+      "name": "FE dla Opolskiego — harmonogram naborów",
+      "program_code": "FEOP",
+      "url": "https://funduszeue.opolskie.pl/harmonogram-naborow",
+      "source_kind": "schedule_page",
+      "check_interval_minutes": 720,
+      "note": "Nabory pod funduszeue.opolskie.pl/nabory/{id}-{slug}."
+    },
+    {
+      "key": "fe-wielkopolska-nabory",
+      "name": "FE dla Wielkopolski — nabory",
+      "program_code": "FEWP",
+      "url": "https://wrpo.wielkopolskie.pl/nabory",
+      "source_kind": "call_list",
+      "check_interval_minutes": 360,
+      "note": "Nabory pod /nabory/{id}. Harmonogram aktualizowany raz na kwartał."
+    },
+    {
+      "key": "fe-dolnyslask",
+      "name": "FE dla Dolnego Śląska",
+      "program_code": "FEDS",
+      "url": "https://rpo.dolnyslask.pl",
+      "source_kind": "news_list",
+      "check_interval_minutes": 360,
+      "note": "Ustal podstronę harmonogramu (pliki PDF 'Harmonogram naborów EFRR EFS+FST') i listy naborów."
+    }
+  ],
+  "todo": [
+    "Programy regionalne bez wpisu: dolnośląskie (doprecyzować), kujawsko-pomorskie, łódzkie, lubuskie, małopolskie, mazowieckie, podkarpackie, podlaskie, pomorskie, śląskie, świętokrzyskie, warmińsko-mazurskie, zachodniopomorskie — odkryć z 'fe-harmonogramy-lista'.",
+    "FEnIKS (strona programu feniks.gov.pl) i FEPW — harmonogramy z listy portalu FE.",
+    "BGK (instrumenty FENG, np. Kredyt ekologiczny / technologiczny) — strona naborów BGK.",
+    "KPO — tylko otwarte nabory; KPO kończy się w 2026.",
+    "16 WFOŚiGW — fala 2."
+  ]
+}
