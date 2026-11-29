@@ -2,8 +2,8 @@
 -- Grant Monitor — migracja 0001: schemat bazowy
 -- Zasady (CLAUDE.md §3.2): RLS na każdej tabeli, search_path = '' w funkcjach,
 -- SECURITY DEFINER tylko z uzasadnieniem + REVOKE FROM PUBLIC, anon, authenticated.
--- Ten plik to PROJEKT do przeglądu w Fazie 0. Claude Code: przejrzyj, uruchom lokalnie,
--- napisz testy RLS (tests/db/rls.test.ts) i dopiero wtedy proponuj do merge.
+-- Przegląd F0 (2026-11-29): poprawki M1–M10 opisane w docs/DECYZJE.md (ADR-009).
+-- Testy RLS: tests/db/rls.test.ts (vitest, lokalny stos Supabase).
 -- =====================================================================
 
 create schema if not exists extensions;
@@ -105,7 +105,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
     where user_id = auth.uid() and (role = p_role or role = 'admin')
   );
 $$;
-revoke all on function public.has_platform_role(public.platform_role) from public, anon;
+revoke all on function public.has_platform_role(public.platform_role) from public, anon, authenticated;
 grant execute on function public.has_platform_role(public.platform_role) to authenticated;
 
 create policy platform_roles_self_read on public.platform_roles
@@ -288,9 +288,11 @@ create policy chunks_staff on public.document_chunks for select to authenticated
 -- Kolumn parsed_text/parse_error/storage_path nie wystawiamy anonom.
 -- UWAGA: REVOKE na kolumnach NIE działa przy grancie tabelowym (Supabase domyślnie daje anon SELECT na tabeli).
 -- Dlatego: odbieramy grant tabelowy i nadajemy kolumnowy. Test RLS musi to potwierdzić.
-revoke select on public.documents from anon;
+-- M1 (przegląd F0): to samo dotyczy `authenticated` — polityka docs_public_read obejmuje też zalogowanych bez roli.
+-- Personel czyta parsed_text przez RPC (F1) albo worker przez service_role.
+revoke select on public.documents from anon, authenticated;
 grant select (id, source_id, url, title, file_type, size_bytes, parse_status, page_count, first_seen_at, last_seen_at)
-  on public.documents to anon;
+  on public.documents to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- NABORY (jedyny model naborów — CLAUDE.md §3.8)
@@ -451,8 +453,11 @@ create table public.call_change_proposals (
 );
 
 -- Trigger: zdarzenia przy zmianie kluczowych pól (historia naboru jak w kiedynabory/funduszach)
+-- SECURITY DEFINER: trigger musi wstawić wiersz do funding_call_events, na której klienci (weryfikator)
+-- nie mają polityki INSERT — historia ma być pisana wyłącznie przez trigger, nie ręcznie (M2, przegląd F0).
+-- Funkcja trigger nie może być wywołana bezpośrednio (returns trigger); dodatkowo REVOKE niżej.
 create or replace function public.tg_log_call_changes()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if tg_op = 'INSERT' then
     insert into public.funding_call_events(call_id, event_type) values (new.id, 'created');
@@ -483,6 +488,7 @@ begin
   end if;
   return new;
 end $$;
+revoke all on function public.tg_log_call_changes() from public, anon, authenticated;
 create trigger funding_calls_log after insert or update on public.funding_calls
   for each row execute function public.tg_log_call_changes();
 
@@ -523,15 +529,19 @@ create policy proposals_staff on public.call_change_proposals for all to authent
 -- ---------------------------------------------------------------------
 create table public.ai_calls (
   id uuid primary key default gen_random_uuid(),
-  purpose text not null,            -- 'extract_call','parse_schedule','triage','match_reason','ocr','advisor_section'
+  purpose text not null,            -- 'extract_call','parse_schedule','triage','match_reason','ocr','advisor_section','selftest'
   model text not null,
   prompt_version text,
+  status text not null default 'ok' check (status in ('ok','error','budget_blocked')),
+  attempt int not null default 1,   -- numer próby (retry 429/5xx)
+  provider_request_id text,         -- request-id Anthropic do zgłoszeń
   http_status int,
   provider_error_type text,
   provider_error_message text,
   input_tokens int,
   output_tokens int,
   cache_read_tokens int,
+  cache_write_tokens int,
   cost_usd numeric(10,5),
   latency_ms int,
   ref_table text,
@@ -539,6 +549,7 @@ create table public.ai_calls (
   created_at timestamptz not null default now()
 );
 create index ai_calls_created_idx on public.ai_calls (created_at desc);
+create index ai_calls_errors_idx on public.ai_calls (created_at desc) where status <> 'ok';
 
 create table public.extraction_runs (
   id uuid primary key default gen_random_uuid(),
@@ -698,6 +709,9 @@ begin
 end $$;
 create trigger consents_no_update before update or delete on public.consents
   for each row execute function public.tg_consents_append_only();
+-- M3 (przegląd F0): TRUNCATE omija triggery wierszowe — osobny trigger na poziomie instrukcji.
+create trigger consents_no_truncate before truncate on public.consents
+  for each statement execute function public.tg_consents_append_only();
 
 create table public.lead_submission_log (
   id bigint generated always as identity primary key,
@@ -771,7 +785,7 @@ create or replace function public.is_org_member(p_org uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.organization_members where org_id = p_org and user_id = auth.uid());
 $$;
-revoke all on function public.is_org_member(uuid) from public, anon;
+revoke all on function public.is_org_member(uuid) from public, anon, authenticated;
 grant execute on function public.is_org_member(uuid) to authenticated;
 
 create table public.partner_preferences (
@@ -814,16 +828,23 @@ create policy points_member_read on public.point_transactions for select to auth
 -- ---------------------------------------------------------------------
 create table public.alert_subscriptions (
   id uuid primary key default gen_random_uuid(),
-  email text not null,
+  email text not null check (email = lower(email) and email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  source text not null default 'alerts' check (source in ('waitlist','alerts')),
   company_id uuid references public.companies(id) on delete set null,
   voivodeships text[] not null default '{}',
   goal_codes text[] not null default '{}',
   program_ids uuid[] not null default '{}',
   confirmed_at timestamptz,          -- double opt-in
+  confirm_token_hash text unique,    -- SHA-256 tokenu z linku potwierdzającego (surowy token tylko w e-mailu)
+  confirm_expires_at timestamptz,
+  confirm_sent_count int not null default 0,
   unsubscribe_token text not null unique default encode(extensions.gen_random_bytes(24), 'hex'),
   unsubscribed_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
+-- Jeden aktywny zapis na e-mail i źródło (M6, przegląd F0)
+create unique index alert_subscriptions_email_uidx on public.alert_subscriptions (email, source);
 create table public.email_deliveries (
   id uuid primary key default gen_random_uuid(),
   kind text not null,
@@ -834,10 +855,95 @@ create table public.email_deliveries (
   error_message text,
   created_at timestamptz not null default now()
 );
+-- Deduplikacja alertów operacyjnych (src/lib/alerts.ts) — M10, przegląd F0
+create table public.alert_log (
+  dedup_key text primary key,
+  severity text not null check (severity in ('info','warning','critical')),
+  subject text not null,
+  first_sent_at timestamptz not null default now(),
+  last_sent_at timestamptz not null default now(),
+  suppressed_count int not null default 0,
+  last_error text
+);
+
 alter table public.alert_subscriptions enable row level security;
 alter table public.email_deliveries enable row level security;
+alter table public.alert_log enable row level security;
 create policy alerts_staff on public.alert_subscriptions for select to authenticated using (public.has_platform_role('admin'));
 create policy emails_staff on public.email_deliveries for select to authenticated using (public.has_platform_role('admin'));
+create policy alert_log_staff on public.alert_log for select to authenticated using (public.has_platform_role('admin'));
+
+-- ---------------------------------------------------------------------
+-- updated_at — wspólny trigger
+-- ---------------------------------------------------------------------
+create trigger institutions_updated_at before update on public.institutions for each row execute function public.tg_set_updated_at();
+create trigger programs_updated_at before update on public.programs for each row execute function public.tg_set_updated_at();
+create trigger program_measures_updated_at before update on public.program_measures for each row execute function public.tg_set_updated_at();
+create trigger sources_updated_at before update on public.sources for each row execute function public.tg_set_updated_at();
+create trigger companies_updated_at before update on public.companies for each row execute function public.tg_set_updated_at();
+create trigger leads_updated_at before update on public.leads for each row execute function public.tg_set_updated_at();
+create trigger alert_subscriptions_updated_at before update on public.alert_subscriptions for each row execute function public.tg_set_updated_at();
+
+-- ---------------------------------------------------------------------
+-- INDEKSY NA KLUCZACH OBCYCH (M7, przegląd F0)
+-- ---------------------------------------------------------------------
+create index programs_managing_institution_idx on public.programs (managing_institution_id);
+create index sources_institution_idx on public.sources (institution_id);
+create index sources_program_idx on public.sources (program_id);
+create index source_snapshots_run_idx on public.source_snapshots (run_id);
+create index documents_source_idx on public.documents (source_id);
+create index funding_calls_program_idx on public.funding_calls (program_id);
+create index funding_calls_measure_idx on public.funding_calls (measure_id);
+create index funding_calls_institution_idx on public.funding_calls (institution_id);
+create index funding_calls_primary_source_idx on public.funding_calls (primary_source_id);
+create index call_beneficiary_types_code_idx on public.call_beneficiary_types (beneficiary_code);
+create index call_project_goals_code_idx on public.call_project_goals (goal_code);
+create index call_requirements_call_idx on public.call_requirements (call_id);
+create index call_requirements_document_idx on public.call_requirements (document_id);
+create index call_eval_criteria_call_idx on public.call_evaluation_criteria (call_id);
+create index call_eval_criteria_document_idx on public.call_evaluation_criteria (document_id);
+create index call_documents_document_idx on public.call_documents (document_id);
+create index schedule_source_idx on public.call_schedule_entries (source_id);
+create index schedule_document_idx on public.call_schedule_entries (document_id);
+create index schedule_program_idx on public.call_schedule_entries (program_id);
+create index schedule_linked_call_idx on public.call_schedule_entries (linked_call_id);
+create index field_evidence_call_idx on public.field_evidence (call_id);
+create index field_evidence_snapshot_idx on public.field_evidence (snapshot_id);
+create index field_evidence_document_idx on public.field_evidence (document_id);
+create index call_change_proposals_call_idx on public.call_change_proposals (call_id);
+create index extraction_runs_snapshot_idx on public.extraction_runs (snapshot_id);
+create index extraction_runs_ai_call_idx on public.extraction_runs (ai_call_id);
+create index extraction_runs_call_idx on public.extraction_runs (call_id);
+create index extraction_runs_created_idx on public.extraction_runs (created_at desc);
+create index company_enrichments_company_idx on public.company_enrichments (company_id);
+create index contacts_company_idx on public.contacts (company_id);
+create index lead_projects_company_idx on public.lead_projects (company_id);
+create index lead_project_goals_code_idx on public.lead_project_goals (goal_code);
+create index leads_company_idx on public.leads (company_id);
+create index leads_contact_idx on public.leads (contact_id);
+create index leads_project_idx on public.leads (project_id);
+create index leads_origin_call_idx on public.leads (origin_call_id);
+create index lead_matches_lead_idx on public.lead_matches (lead_id);
+create index lead_matches_call_idx on public.lead_matches (call_id);
+create index lead_matches_schedule_idx on public.lead_matches (schedule_entry_id);
+create index consents_lead_idx on public.consents (lead_id);
+create index consents_contact_idx on public.consents (contact_id);
+create index consents_text_idx on public.consents (consent_text_id);
+create index consents_email_idx on public.consents (email);
+create index sdr_activities_lead_idx on public.sdr_activities (lead_id);
+create index sdr_activities_user_idx on public.sdr_activities (user_id);
+create index organization_members_user_idx on public.organization_members (user_id);
+create index point_transactions_org_idx on public.point_transactions (org_id);
+create index alert_subscriptions_company_idx on public.alert_subscriptions (company_id);
+
+-- ---------------------------------------------------------------------
+-- UTWARDZENIE GRANTÓW (przegląd F0)
+-- Supabase domyślnie daje anon/authenticated ALL na nowych tabelach. RLS nie dotyczy TRUNCATE,
+-- REFERENCES ani TRIGGER — odbieramy je wszystkim rolom klienckim.
+-- ---------------------------------------------------------------------
+revoke truncate, references, trigger on all tables in schema public from anon, authenticated;
+-- M3: zgody — żadnej modyfikacji z klienta (trigger i tak blokuje, to druga warstwa)
+revoke insert, update, delete on public.consents from anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- SEED SŁOWNIKÓW

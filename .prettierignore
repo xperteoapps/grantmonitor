@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+.next
+node_modules
+supabase/.temp
+docs
+*.md

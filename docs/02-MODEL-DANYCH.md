@@ -17,7 +17,7 @@
 | Leady | `companies`, `company_enrichments`, `contacts`, `lead_projects`, `lead_project_goals`, `leads`, `lead_matches`, `sdr_activities` | RPC `submit_lead`, SDR | personel; partner tylko przez RPC po zakupie |
 | Zgody | `consent_texts`, `consents` (append-only), `lead_submission_log` | RPC | admin |
 | Partnerzy | `organizations`, `organization_members`, `partner_preferences`, `point_transactions` | RPC (punkty), członkowie (preferencje) | członkowie organizacji |
-| Alerty | `alert_subscriptions`, `email_deliveries` | RPC, worker | admin |
+| Alerty / lista | `alert_subscriptions` (`source`: `waitlist`/`alerts`, double opt-in: `confirm_token_hash`, `confirm_expires_at`), `email_deliveries`, `alert_log` (dedup alertów ops) | RPC `waitlist_*`, worker, `alert_claim` | admin |
 | Grant Advisor (Faza 5) | `advisor_projects`, `advisor_sections`, `advisor_section_sources` | aplikacja | członkowie organizacji / właściciel projektu |
 
 ## 2. Kluczowe kontrakty
@@ -33,13 +33,26 @@
 9. **Zgody** są append-only (trigger). Wycofanie = nowy wiersz `granted=false`. Każda zgoda wskazuje dokładną wersję treści (`consent_text_id`).
 10. **Punkty** wyłącznie przez RPC z `idempotency_key` i blokadą `FOR UPDATE` na organizacji; saldo = `sum(delta)`; nigdy kolumna „balance” aktualizowana z aplikacji.
 
+## 2a. RPC serwerowe (F0) — wykonuje wyłącznie `service_role`
+
+| RPC | Migracja | Po co |
+|---|---|---|
+| `queue_send/read/delete/archive(p_queue, …)`, `queue_lengths()` | 0002 | Wrappery pgmq z białą listą kolejek `crawl, extract, parse_doc, enrich, notify` |
+| `pipeline_health_snapshot()` | 0002 | Snapshot metryk (pg_cron co godzinę o :05) |
+| `archive_expired_calls()`, `purge_technical_logs()` | 0002 | Utrzymanie (pg_cron codziennie) |
+| `alert_claim()`, `alert_record_error()` | 0002 | Atomowa deduplikacja alertów |
+| `ai_cost_today_usd()` | 0002 | Budżet dzienny AI |
+| `waitlist_subscribe/confirm/unsubscribe()` | 0003 | Lista „Wkrótce”: rate-limit, idempotencja, zgoda, double opt-in w jednej transakcji |
+
+Kolumny dodane w F0: `ai_calls.status` (`ok`/`error`/`budget_blocked`), `attempt`, `provider_request_id`, `cache_write_tokens`; `lead_submission_log.idempotency_key` (unikalny per endpoint).
+
 ## 3. Wzorce RLS
 
 - Tabele publiczne: polityka `select to anon, authenticated` + zapis tylko personel.
 - Tabele personelu: `public.has_platform_role('verifier'|'sdr'|'admin')` (admin ma wszystko).
 - Tabele organizacji: `public.is_org_member(org_id)`.
 - Brak polityki = brak dostępu poza `service_role` (np. `lead_submission_log`) — celowo.
-- **Kolumny wrażliwe** (np. `documents.parsed_text`): `REVOKE SELECT ON tabela FROM anon` + `GRANT SELECT (kolumny) TO anon`. Sam `REVOKE SELECT (kolumna)` nie działa przy grancie tabelowym.
+- **Kolumny wrażliwe** (np. `documents.parsed_text`): `REVOKE SELECT ON tabela FROM anon, authenticated` + `GRANT SELECT (kolumny) TO anon, authenticated` (obie role! — lekcja #33). Sam `REVOKE SELECT (kolumna)` nie działa przy grancie tabelowym.
 - Każda migracja z nową tabelą → test RLS: anon czyta tylko to, co powinien; authenticated bez roli nie widzi leadów; członek org A nie widzi transakcji org B.
 
 ## 4. Grant Advisor — tabele (migracja w Fazie 5)
