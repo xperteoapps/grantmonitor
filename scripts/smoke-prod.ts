@@ -22,18 +22,34 @@ async function check(step: string, fn: () => Promise<[boolean, string]>) {
 }
 
 await check('GET / → 200', async () => {
-  const r = await fetch(`${BASE}/`, { redirect: 'manual' });
+  const r = await fetch(`${BASE}/`, { redirect: 'follow' });
   const html = await r.text();
-  return [r.status === 200 && html.includes('Grant Monitor'), `HTTP ${r.status}, ${html.length} B`];
+  return [
+    r.status === 200 && html.includes('Grant Monitor'),
+    `HTTP ${r.status} (${r.url}), ${html.length} B`,
+  ];
 });
 
-if (BASE === 'https://grantmonitor.pl') {
-  await check('GET www → przekierowanie stałe na apex', async () => {
-    const r = await fetch('https://www.grantmonitor.pl/', { redirect: 'manual' });
-    const loc = r.headers.get('location') ?? '';
+if (/^https:\/\/(www\.)?grantmonitor\.pl$/.test(BASE)) {
+  // Jeden host kanoniczny: drugi (apex albo www) przekierowuje na niego stałym przekierowaniem (301/308).
+  await check('apex/www → jeden host kanoniczny (stałe przekierowanie)', async () => {
+    const [apex, www] = await Promise.all(
+      ['https://grantmonitor.pl/', 'https://www.grantmonitor.pl/'].map((u) =>
+        fetch(u, { redirect: 'manual' }),
+      ),
+    );
+    const perm = (s: number) => s === 301 || s === 308;
+    const apexToWww =
+      perm(apex.status) &&
+      (apex.headers.get('location') ?? '').startsWith('https://www.grantmonitor.pl') &&
+      www.status === 200;
+    const wwwToApex =
+      perm(www.status) &&
+      (www.headers.get('location') ?? '').startsWith('https://grantmonitor.pl') &&
+      apex.status === 200;
     return [
-      [301, 308].includes(r.status) && loc.startsWith('https://grantmonitor.pl'),
-      `HTTP ${r.status} → ${loc}`,
+      apexToWww || wwwToApex,
+      `apex HTTP ${apex.status} → ${apex.headers.get('location') ?? '-'}; www HTTP ${www.status} → ${www.headers.get('location') ?? '-'}`,
     ];
   });
 }
