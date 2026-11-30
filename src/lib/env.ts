@@ -15,6 +15,8 @@ const serverSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL_EXTRACTION: z.string().default('claude-sonnet-5-5'),
   ANTHROPIC_MODEL_FAST: z.string().default('claude-haiku-5-5'),
+  VOYAGE_API_KEY: z.string().optional(),
+  VOYAGE_MODEL_EMBED: z.string().default('voyage-3.5'),
   ANTHROPIC_MODEL_ADVISOR: z.string().default('claude-opus-5-5'),
   AI_DAILY_BUDGET_USD: z.coerce.number().positive().default(30),
   RESEND_API_KEY: z.string().optional(),
