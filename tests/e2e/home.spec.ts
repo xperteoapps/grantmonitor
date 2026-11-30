@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 test('strona „Wkrótce”: formularz, zgoda niezaznaczona, honeypot ukryty', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Grant Monitor');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Wszystkie dotacje dla firm');
+  await expect(page).toHaveTitle(/Grant Monitor/);
   const email = page.getByLabel('Adres e-mail firmowy');
   await expect(email).toBeVisible();
   const consent = page.locator('#consent');
