@@ -10,6 +10,22 @@ export const metadata: Metadata = {
   title: 'Grant Monitor — wszystkie dotacje UE i krajowe dla firm w jednym miejscu',
   description:
     'Grant Monitor: darmowa wyszukiwarka naborów na dotacje UE i krajowe dla firm w Polsce. Wkrótce start — zapisz się, a damy znać.',
+  openGraph: {
+    type: 'website',
+    locale: 'pl_PL',
+    siteName: 'Grant Monitor',
+    title: 'Grant Monitor — wszystkie dotacje dla firm w jednym miejscu',
+    description: 'Nabory z funduszy UE i krajowych, dopasowane do Twojej firmy po NIP. Wkrótce start.',
+    images: [
+      {
+        url: 'https://d8j0ntlcm91z4.cloudfront.net/user_3FXNGw8f2f1hQm0DlDovEN823AQ/hf_20261130_072421_1e752b4b-48e3-4b5f-9551-65934443558e.webp',
+        width: 2688,
+        height: 1520,
+        alt: 'Grant Monitor — mapa naborów w Polsce',
+      },
+    ],
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
