@@ -1,9 +1,15 @@
 import 'server-only';
-import { assertPublicUrl, type LookupFn } from '@/lib/crawl/ssrf';
+import { assertPublicUrl, BlockedUrlError, type LookupFn } from '@/lib/crawl/ssrf';
 import { BOT_UA_TOKEN, isAllowedByRobots, parseRobots } from '@/lib/crawl/robots';
 
 // Uprzejmy fetch crawlera (docs/03 §3): timeout 20 s, UA bota, robots.txt, ≤ 1 żądanie/s na domenę,
 // ręczne redirecty (każdy krok przez SSRF guard), limit rozmiaru.
+
+// Odmowa SSRF guarda = 'blocked'; błąd rozwiązywania nazwy (ENOTFOUND, EBUSY…) = 'dns' — inna diagnoza dla człowieka
+function guardError(e: unknown): never {
+  if (e instanceof BlockedUrlError) throw new CrawlFetchError(e.message, 'blocked');
+  throw new CrawlFetchError(`DNS: ${e instanceof Error ? e.message : String(e)}`, 'dns');
+}
 
 export const USER_AGENT = `${BOT_UA_TOKEN}/1.0 (+https://grantmonitor.pl/bot)`;
 export const DEFAULT_TIMEOUT_MS = 20_000;
@@ -23,7 +29,7 @@ export type FetchResult = {
 export class CrawlFetchError extends Error {
   constructor(
     message: string,
-    readonly code: 'timeout' | 'blocked' | 'robots' | 'network' | 'too_many_redirects' | 'http',
+    readonly code: 'timeout' | 'blocked' | 'dns' | 'robots' | 'network' | 'too_many_redirects' | 'http',
     readonly status: number | null = null,
   ) {
     super(message);
@@ -103,9 +109,7 @@ async function rawGet(url: URL, deps: FetchDeps, timeoutMs: number): Promise<Fet
   const fetchImpl = deps.fetchImpl ?? fetch;
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    await assertPublicUrl(current.href, deps.lookup).catch((e: Error) => {
-      throw new CrawlFetchError(e.message, 'blocked');
-    });
+    await assertPublicUrl(current.href, deps.lookup).catch(guardError);
     await politeWait(current.host, deps);
     let res: Response;
     try {
@@ -143,9 +147,7 @@ async function rawGet(url: URL, deps: FetchDeps, timeoutMs: number): Promise<Fet
 }
 
 export async function politeFetch(rawUrl: string, deps: FetchDeps = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  const url = await assertPublicUrl(rawUrl, deps.lookup).catch((e: Error) => {
-    throw new CrawlFetchError(e.message, 'blocked');
-  });
+  const url = await assertPublicUrl(rawUrl, deps.lookup).catch(guardError);
   if (!(await robotsAllows(url, deps))) {
     throw new CrawlFetchError(`robots.txt nie pozwala: ${url.href}`, 'robots');
   }

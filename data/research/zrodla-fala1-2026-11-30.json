@@ -1,0 +1,58 @@
+{
+  "_meta": {
+    "date": "2026-11-30",
+    "method": "GET /api/admin/dry-run?url=… na preview (grantmonitor-c7isd2e21, region fra1), crawler F1: politeFetch + extractPage, maks. 2 strony",
+    "verdicts": {
+      "ok": "treść naborów w HTML, nadaje się do zatwierdzenia (decyzja człowieka)",
+      "ok_documents": "treść w plikach (XLSX/DOCX) — wymaga parse_doc (F1 krok 4)",
+      "needs_headless": "lista renderowana JS — fetch_mode='headless' jeszcze nie istnieje",
+      "blocked": "bramka anty-bot — nie obchodzimy zabezpieczeń; potrzebna inna droga",
+      "wrong_url": "URL wskazuje na stronę główną / starą perspektywę / rozdzielnik — zamieniony",
+      "drop": "bez wartości jako źródło"
+    }
+  },
+  "results": [
+    { "key": "fe-harmonogramy-lista", "url": "https://funduszeeuropejskie.gov.pl/nabory-wnioskow/harmonogramy-naborow-fe", "status": 200, "bytes": 525077, "text_len": 18098, "call_numbers": 0, "file_links": 0, "verdict": "wrong_url",
+      "finding": "Rozdzielnik: tekst to głównie filtry programów (16 regionalnych + Interreg + krajowe). Zasada §3.7 — nie zatwierdzać jako źródła naborów. Użyć ręcznie do odkrycia 16 stron harmonogramów regionalnych (fala 2)." },
+    { "key": "fe-lista-naborow-kontrolna", "url": "https://www.funduszeunijne.gov.pl/strony/skorzystaj/nabory/", "status": 200, "bytes": 910425, "text_len": 1030, "call_numbers": 0, "verdict": "needs_headless",
+      "finding": "„Trwa ładowanie…” — lista ładowana JS; 910 kB HTML bez ogłoszeń. Agregator kontrolny do audytu kompletności — przydatny dopiero z headless albo endpointem JSON (do zbadania)." },
+    { "key": "feng-harmonogram", "url": "https://funduszeeuropejskie.gov.pl/nabory-wnioskow/harmonogramy-naborow-fe/harmonogram-naborow-w-programie-fundusze-europejskie-dla-nowoczesnej-gospodarki-1", "status": 200, "text_len": 4158, "verdict": "ok_documents",
+      "finding": "Strona dokumentu: harmonogram FENG jako XLSX (55.61 KB, obowiązuje od 09.11.2026) + 21 poprzednich wersji. Link „Pobierz dokument: XLSX” nie ma rozszerzenia w URL — crawler go pomijał (naprawione w tym PR). Hash zmienia się przy nowej wersji dokumentu." },
+    { "key": "parp-harmonogram", "url": "https://www.parp.gov.pl/harmonogram-naborow", "status": 200, "bytes": 212, "text_len": 0, "verdict": "blocked",
+      "finding": "Imperva Incapsula (skrypt /_Incapsula_Resource, meta noindex) — pusta strona dla bota. NIE obchodzimy. Nabory PARP (FENG/FEPW) pokrywa harmonogram FENG (XLSX) + harmonogram FEPW. Do decyzji Mata: prośba do PARP o dopuszczenie UA GrantMonitorBot albo kanał RSS/API." },
+    { "key": "ncbr-harmonogram", "url": "https://www.gov.pl/web/ncbr/harmonogram-konkursow-2025", "status": 200, "text_len": 9158, "verdict": "wrong_url",
+      "finding": "Harmonogram na 2025 — nieaktualny. Zamiana na harmonogram-konkursow-2026 (9217 znaków, ~20 konkursów z alokacją i datami w HTML). Ryzyko: URL zmienia się co rok → przypomnienie w audycie kalibracyjnym w styczniu." },
+    { "key": "ncbr-harmonogram-2026", "url": "https://www.gov.pl/web/ncbr/harmonogram-konkursow-2026", "status": 200, "text_len": 9217, "signals": { "alokacj": 43 }, "verdict": "ok",
+      "finding": "Konkursy FENG/FERS/programy strategiczne z datami ogłoszenia, startu i końca naboru oraz alokacją — dane bezpośrednio w HTML." },
+    { "key": "nfosigw-nabory", "url": "https://www.gov.pl/web/nfosigw/nabory-wnioskow4", "status": 200, "text_len": 6250, "call_numbers": 10, "verdict": "ok",
+      "finding": "Najlepsze źródło fali: 10 numerów FENX z datami publikacji w HTML (FENX.02.04-IW.01-007/26 z 27.11.2026)." },
+    { "key": "nfosigw-zakonczone", "url": "https://www.gov.pl/web/nfosigw/nabory-zakonczone", "status": 200, "text_len": 65327, "call_numbers": 20, "verdict": "ok",
+      "finding": "Duża tabela (65 tys. znaków) programów priorytetowych NFOŚiGW + FEPW + FENX, w tym nabory PLANOWANE (np. Kogeneracja 2027-01-04 → 2027-03-31) i zmiany terminów. Mimo nazwy — źródło przyszłych naborów. Duży tekst → koszt ekstrakcji; interwał 720." },
+    { "key": "cppc", "url": "https://www.gov.pl/web/cppc", "status": 200, "text_len": 914, "verdict": "wrong_url",
+      "finding": "Strona główna CPPC (aktualności + rejestr JS). Potrzebny URL podstrony „Nabory” — do wskazania przez człowieka (nie zgadujemy)." },
+    { "key": "fers-harmonogram", "url": "https://rozwojspoleczny.gov.pl/dokumenty/harmonogram/", "status": 200, "text_len": 3169, "verdict": "ok_documents",
+      "finding": "Jak FENG: harmonogram FERS jako XLSX (103.47 KB, od 30.09.2026), link bez rozszerzenia — naprawione." },
+    { "key": "arimr-nabory", "url": "https://www.gov.pl/web/arimr/nabory2", "status": 200, "text_len": 116, "verdict": "needs_headless",
+      "finding": "Rejestr gov.pl renderowany JS: w HTML tylko {\"register\":{\"columns\":[]}}. Wymaga headless albo endpointu JSON rejestru gov.pl (do zbadania — jedna implementacja obsłuży ARiMR, CPPC i inne strony gov.pl z rejestrem)." },
+    { "key": "inwestycje-rozwoj-aktualnosci", "url": "https://www.gov.pl/web/inwestycje-rozwoj", "status": 200, "verdict": "drop",
+      "finding": "Przekierowanie na stronę główną MFiPR (gov.pl/web/fundusze-regiony): konferencje prasowe, brak naborów. Usunięte z seeda." },
+    { "key": "fel-lubelskie", "url": "https://funduszeue.lubelskie.pl", "status": 200, "verdict": "wrong_url",
+      "finding": "Strona główna. Zamiana na /nabory: 20 numerów FELU, alokacje, start/koniec, paginacja strona-2 działa." },
+    { "key": "fel-lubelskie-nabory", "url": "https://funduszeue.lubelskie.pl/nabory", "status": 200, "pages": 2, "text_len": 8181, "call_numbers": 20, "verdict": "ok", "finding": "Lista naborów z numerami, alokacją i datami w HTML." },
+    { "key": "feo-opolskie-harmonogram", "url": "https://funduszeue.opolskie.pl/harmonogram-naborow", "status": 200, "text_len": 1925, "file_links": 15, "verdict": "ok_documents",
+      "finding": "Harmonogram FEO jako XLSX + opisy zmian DOCX; 15 linków to archiwum wersji, a bieżąca wersja (28.09.2026) była na końcu i wypadała przez limit 15 — limit podniesiony do 25 + rozpoznawanie „Pobierz dokument”." },
+    { "key": "fe-wielkopolska-nabory", "url": "https://wrpo.wielkopolskie.pl/nabory", "status": 200, "verdict": "wrong_url",
+      "finding": "Serwis WRPO 2014–2020 z odesłaniem do nowego serwisu. Zamiana na funduszeue.wielkopolskie.pl/nabory." },
+    { "key": "fe-wielkopolska-nabory-2127", "url": "https://funduszeue.wielkopolskie.pl/nabory", "status": 200, "pages": 2, "text_len": 12181, "call_numbers": 20, "verdict": "ok",
+      "finding": "Wzorcowa lista: numer, budżet naboru, maks. % dofinansowania, start/koniec, status. Ma eksport XLS/CSV — kandydat na źródło strukturalne (fala 2)." },
+    { "key": "fe-dolnyslask", "url": "https://rpo.dolnyslask.pl", "status": 200, "verdict": "wrong_url",
+      "finding": "Serwis RPO WD 2014–2020 (ogłoszenia z 2018–2021). Właściwy serwis FEDS 2021–2027 nieustalony: funduszeue.dolnyslask.pl i www.fedolnyslask.pl nie rozwiązują się w DNS. Do wskazania przez człowieka." }
+  ],
+  "crawler_fixes_from_research": [
+    "Linki do plików bez rozszerzenia w URL („Pobierz dokument: XLSX”, atrybut download) — FileLink.ext z etykiety albo null (typ z Content-Type w parse_doc)",
+    "MAX_FILE_LINKS 15 → 25 (archiwum wersji harmonogramów wypychało bieżącą)",
+    "Błąd DNS klasyfikowany jako 'dns', nie 'blocked' (SSRF)",
+    "dry-run: rawHead przy pustej treści — diagnoza JS/anty-bot"
+  ],
+  "summary": { "checked_urls": 18, "ok": 5, "ok_documents": 3, "needs_headless": 2, "blocked": 1, "wrong_url_replaced": 3, "wrong_url_needs_human": 3, "drop": 1 }
+}

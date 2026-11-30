@@ -56,3 +56,19 @@ describe('extractPage (normalizacja przed hashem)', () => {
     expect(fileExtOf(new URL('https://x.pl/download?id=1'))).toBeNull();
   });
 });
+
+describe('linki do plików bez rozszerzenia w URL', () => {
+  it('„Pobierz dokument: XLSX” / atrybut download → FileLink z ext z etykiety albo null', () => {
+    const p = extractPage(
+      `<main><a href="/documents/123/download">Pobierz dokument: XLSX</a>
+       <a href="/api/file?id=9" download>Regulamin</a>
+       <a href="/aktualnosci/pobierz-zalaczniki.html">Pobierz załączniki</a>
+       <a href="/o-nas">O nas</a></main>`,
+      'https://fe.example.gov.pl/harmonogram',
+    );
+    expect(p.fileLinks).toEqual([
+      { url: 'https://fe.example.gov.pl/documents/123/download', text: 'Pobierz dokument: XLSX', ext: 'xlsx' },
+      { url: 'https://fe.example.gov.pl/api/file?id=9', text: 'Regulamin', ext: null },
+    ]);
+  });
+});

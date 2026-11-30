@@ -6,9 +6,10 @@ import { createHash } from 'node:crypto';
 
 export const FILE_EXTENSIONS = ['pdf', 'docx', 'doc', 'xlsx', 'xls', 'odt', 'ods', 'zip'] as const;
 export type FileExt = (typeof FILE_EXTENSIONS)[number];
-export const MAX_FILE_LINKS = 15;
+export const MAX_FILE_LINKS = 25; // research 2026-11-30: strony harmonogramów mają archiwum wersji, bieżąca bywa na końcu
 
-export type FileLink = { url: string; text: string; ext: FileExt };
+/** ext = null: link bez rozszerzenia w URL (np. „Pobierz dokument: XLSX” na portalu FE) — typ ustala parse_doc z Content-Type. */
+export type FileLink = { url: string; text: string; ext: FileExt | null };
 export type ExtractedPage = {
   title: string | null;
   text: string;
@@ -52,6 +53,19 @@ export function fileExtOf(url: URL): FileExt | null {
   return ext && (FILE_EXTENSIONS as readonly string[]).includes(ext) ? (ext as FileExt) : null;
 }
 
+// Link do pliku bez rozszerzenia w URL rozpoznajemy po treści/atrybutach: „Pobierz dokument: XLSX”, download, type
+const DOWNLOAD_HINT = /\bpobierz\b|\bdownload\b/i;
+const EXT_IN_LABEL = new RegExp(`\\b(${FILE_EXTENSIONS.join('|')})\\b`, 'i');
+
+function hintedExt(label: string, typeAttr: string): FileExt | null {
+  const m = EXT_IN_LABEL.exec(`${typeAttr} ${label}`);
+  if (m?.[1]) return m[1].toLowerCase() as FileExt;
+  if (/spreadsheetml/.test(typeAttr)) return 'xlsx';
+  if (/wordprocessingml/.test(typeAttr)) return 'docx';
+  if (/application\/pdf/.test(typeAttr)) return 'pdf';
+  return null;
+}
+
 export function extractPage(html: string, baseUrl: string): ExtractedPage {
   const $ = load(html);
   const title = $('title').first().text().trim() || $('h1').first().text().trim() || null;
@@ -74,9 +88,13 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
     url.hash = '';
     const text = $(el).text().replace(/\s+/g, ' ').trim();
     const ext = fileExtOf(url);
-    if (ext && fileLinks.length < MAX_FILE_LINKS && !seen.has(url.href)) {
-      seen.add(url.href);
-      fileLinks.push({ url: url.href, text: text.slice(0, 300), ext });
+    const label = `${text} ${$(el).attr('aria-label') ?? ''} ${$(el).attr('title') ?? ''}`.trim();
+    const isDownload = !ext && ($(el).is('[download]') || DOWNLOAD_HINT.test(label)) && !/\.(html?|php|aspx?)$/i.test(url.pathname) && url.href !== base.href;
+    if ((ext || isDownload) && !seen.has(url.href)) {
+      if (fileLinks.length < MAX_FILE_LINKS) {
+        seen.add(url.href);
+        fileLinks.push({ url: url.href, text: text.slice(0, 300), ext: ext ?? hintedExt(label, $(el).attr('type') ?? '') });
+      }
       return;
     }
     if (!nextPageUrl && url.host === base.host && url.href !== base.href) {

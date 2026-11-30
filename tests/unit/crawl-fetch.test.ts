@@ -83,3 +83,12 @@ describe('decodeBody', () => {
     expect(decodeBody(meta, 'text/html')).toContain('meta');
   });
 });
+
+describe('klasyfikacja błędów', () => {
+  it('błąd DNS → code=dns (nie blocked)', async () => {
+    const failing = async () => {
+      throw Object.assign(new Error('getaddrinfo ENOTFOUND nie-ma.example'), { code: 'ENOTFOUND' });
+    };
+    await expect(politeFetch('https://nie-ma.example/', { ...deps(fakeFetch({}).impl), lookup: failing })).rejects.toMatchObject({ code: 'dns' });
+  });
+});

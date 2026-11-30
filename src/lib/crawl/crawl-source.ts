@@ -11,7 +11,7 @@ import {
   type FetchDeps,
   type FetchResult,
 } from '@/lib/crawl/fetch';
-import { contentHash, extractPage, fileExtOf, type FileLink } from '@/lib/crawl/normalize';
+import { contentHash, extractPage, fileExtOf, MAX_FILE_LINKS, type FileExt, type FileLink } from '@/lib/crawl/normalize';
 
 // Crawl jednego źródła (docs/03 §1–3): fetch → normalizacja → hash → snapshot (gdy zmiana) →
 // dokumenty + kolejka parse_doc → kolejka extract. Każdy błąd zapisany w source_runs (bez cichych awarii).
@@ -86,9 +86,20 @@ export async function fetchAndNormalize(url: string, fetchDeps: FetchDeps = {}, 
     text,
     truncatedText: s.kind === 'text' && s.truncated,
     hash: contentHash(text),
-    fileLinks: [...links.values()].slice(0, 15),
+    fileLinks: [...links.values()].slice(0, MAX_FILE_LINKS),
     html: htmls.join('\n<!-- grantmonitor:page-break -->\n'),
   };
+}
+
+function extFromContentType(ct: string | null): FileExt | null {
+  const t = (ct ?? '').toLowerCase();
+  if (t.includes('application/pdf')) return 'pdf';
+  if (t.includes('spreadsheetml')) return 'xlsx';
+  if (t.includes('ms-excel')) return 'xls';
+  if (t.includes('wordprocessingml')) return 'docx';
+  if (t.includes('msword')) return 'doc';
+  if (t.includes('zip')) return 'zip';
+  return null;
 }
 
 function docFileType(ext: string | null): Database['public']['Tables']['documents']['Insert']['file_type'] {
@@ -144,7 +155,7 @@ export async function crawlSource(deps: CrawlDeps, sourceId: string): Promise<Cr
     if ('document' in result) {
       const d = result.document;
       const url = new URL(d.finalUrl);
-      const ids = await upsertDocuments(db, source.id, [{ url: url.href, text: source.name, ext: (fileExtOf(url) ?? 'pdf') as FileLink['ext'] }], now);
+      const ids = await upsertDocuments(db, source.id, [{ url: url.href, text: source.name, ext: fileExtOf(url) ?? extFromContentType(d.contentType) }], now);
       const doc = await db.from('documents').select('id').eq('url', url.href).single();
       if (doc.error) throw new Error(`documents select: ${doc.error.message}`);
       for (const id of ids) await enqueue(db, 'parse_doc', { document_id: id });
