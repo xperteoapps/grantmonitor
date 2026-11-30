@@ -7,6 +7,8 @@ import { alert } from '@/lib/ops';
 import { parseDocument } from '@/lib/docs/parse-document';
 import { embedTexts } from '@/lib/ai/embed';
 import { serverEnv } from '@/lib/env';
+import { defaultAiDeps } from '@/lib/ai/default';
+import { extractSnapshot } from '@/lib/extraction/extract-snapshot';
 
 // Handlery kolejek. Brak logiki dla danej kolejki → wiadomość wraca (retry), po maxReads archiwum + alert
 // — nic nie ginie po cichu.
@@ -47,9 +49,24 @@ const parseDoc: QueueHandler = async (msg) => {
   return outcome.kind === 'failed' && outcome.retry ? 'retry' : 'done';
 };
 
+const extract: QueueHandler = async (msg) => {
+  const snapshotId = (msg.message as { snapshot_id?: unknown } | null)?.snapshot_id;
+  if (typeof snapshotId !== 'string') {
+    console.error(`[worker:extract] nieprawidłowa wiadomość ${msg.msgId}`);
+    return 'fail';
+  }
+  const env = serverEnv();
+  const outcome = await extractSnapshot(
+    { db: supabaseAdmin(), ai: defaultAiDeps(), models: { fast: env.ANTHROPIC_MODEL_FAST, extraction: env.ANTHROPIC_MODEL_EXTRACTION } },
+    snapshotId,
+  );
+  console.log(`[worker:extract] ${snapshotId}: ${JSON.stringify(outcome)}`);
+  return outcome.kind === 'retry' ? 'retry' : 'done';
+};
+
 export const HANDLERS: Record<QueueName, QueueHandler> = {
   crawl,
-  extract: notImplemented('extract'),
+  extract,
   parse_doc: parseDoc,
   enrich: notImplemented('enrich'),
   notify: notImplemented('notify'),
