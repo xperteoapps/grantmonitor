@@ -24,7 +24,12 @@ async function Form({ searchParams }: { searchParams: PageProps<'/login'>['searc
   const next = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/app/admin/health';
   return (
     <>
-      {sp.blad && <p className="text-sm text-red-700">Logowanie nie powiodło się — spróbuj ponownie.</p>}
+      {sp.blad === 'brak-dostepu' && (
+        <p className="text-sm text-red-700">To konto nie ma dostępu do panelu.</p>
+      )}
+      {sp.blad && sp.blad !== 'brak-dostepu' && (
+        <p className="text-sm text-red-700">Logowanie nie powiodło się — spróbuj ponownie.</p>
+      )}
       <LoginForm next={next} />
     </>
   );

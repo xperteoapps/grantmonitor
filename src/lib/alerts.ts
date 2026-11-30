@@ -36,7 +36,7 @@ export async function sendAlert(deps: AlertDeps, input: AlertInput): Promise<Ale
   const subject = `[Grant Monitor][${input.severity.toUpperCase()}] ${input.subject}`;
 
   // Zawsze do logów (Vercel / Sentry) — także gdy e-mail nie wyjdzie
-  console.error(`[alert:${input.severity}] ${input.key} — ${input.subject}`);
+  console.error(`[alert:${input.severity}] ${input.key} — ${input.subject}\n${input.body.slice(0, 1000)}`);
 
   const claim = await deps.db.rpc('alert_claim', {
     p_key: input.key,

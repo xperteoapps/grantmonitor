@@ -28,6 +28,16 @@ export async function proxy(request: NextRequest) {
     login.searchParams.set('next', request.nextUrl.pathname);
     return NextResponse.redirect(login);
   }
+  // Panel tylko dla kont z rolą platformy (nadaje admin). Zalogowany bez roli → wylogowanie.
+  const roles = await supabase.from('platform_roles').select('role').eq('user_id', data.user.id).limit(1);
+  if (roles.error || !roles.data || roles.data.length === 0) {
+    await supabase.auth.signOut();
+    const denied = new URL('/login', request.url);
+    denied.searchParams.set('blad', 'brak-dostepu');
+    const res = NextResponse.redirect(denied);
+    for (const c of response.cookies.getAll()) res.cookies.set(c);
+    return res;
+  }
   return response;
 }
 

@@ -17,14 +17,19 @@ export function LoginForm({ next }: { next: string }) {
     setStatus('sending');
     const redirect = new URL('/auth/callback', window.location.origin);
     redirect.searchParams.set('next', next);
-    const { error } = await supabaseBrowser().auth.signInWithOtp({
+    await supabaseBrowser().auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: redirect.toString() },
+      // shouldCreateUser: false — konta zakłada wyłącznie admin; formularz nie tworzy nowych użytkowników
+      options: { emailRedirectTo: redirect.toString(), shouldCreateUser: false },
     });
-    setStatus(error ? 'error' : 'sent');
+    // ta sama odpowiedź niezależnie od tego, czy konto istnieje (bez enumeracji kont)
+    setStatus('sent');
   }
 
-  if (status === 'sent') return <p role="status">Wysłaliśmy link logowania. Sprawdź skrzynkę.</p>;
+  if (status === 'sent')
+    return (
+      <p role="status">Jeśli to konto ma dostęp do panelu, wysłaliśmy link logowania. Sprawdź skrzynkę.</p>
+    );
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="space-y-2">
