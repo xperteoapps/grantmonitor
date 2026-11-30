@@ -19,9 +19,9 @@ export default function Page(props: PageProps<'/login'>) {
 
 async function Form({ searchParams }: { searchParams: PageProps<'/login'>['searchParams'] }) {
   const sp = await searchParams;
-  const raw = typeof sp.next === 'string' ? sp.next : '/app/admin/health';
+  const raw = typeof sp.next === 'string' ? sp.next : '/app/admin/zrodla';
   // tylko ścieżki wewnętrzne (open redirect)
-  const next = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/app/admin/health';
+  const next = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/app/admin/zrodla';
   return (
     <>
       {sp.blad === 'brak-dostepu' && (
