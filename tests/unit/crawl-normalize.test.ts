@@ -72,3 +72,19 @@ describe('linki do plików bez rozszerzenia w URL', () => {
     ]);
   });
 });
+
+describe('przyciski pobierania z data-url (portal FE / FERS)', () => {
+  it('bierze plik z data-url i nazwę z data-name, bez duplikatów', () => {
+    const btn = (u: string, n: string) =>
+      `<button type="button" class="download-wrapper"><span class="visually-hidden">Pobierz do pliku</span><span data-url="${u}" data-name="${n}">Pobierz</span></button>`;
+    const p = extractPage(
+      `<main>${btn('/wp-content/uploads/2026/09/Harmonogram-FERS.xlsx', 'Harmonogram FERS.xlsx')}
+       ${btn('/wp-content/uploads/2026/09/Harmonogram-FERS.xlsx', 'Harmonogram FERS.xlsx')}
+       <span data-url="/strona-bez-pliku">x</span></main>`,
+      'https://rozwojspoleczny.gov.pl/dokumenty/harmonogram/',
+    );
+    expect(p.fileLinks).toEqual([
+      { url: 'https://rozwojspoleczny.gov.pl/wp-content/uploads/2026/09/Harmonogram-FERS.xlsx', text: 'Harmonogram FERS.xlsx', ext: 'xlsx' },
+    ]);
+  });
+});

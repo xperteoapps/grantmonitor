@@ -105,6 +105,24 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
       }
     }
   });
+  // Przyciski pobierania bez href (portal FE / FERS, WordPress): <span data-url="/wp-content/…xlsx" data-name="…">
+  $('[data-url], [data-href], [data-file]').each((_, el) => {
+    const raw = $(el).attr('data-url') ?? $(el).attr('data-href') ?? $(el).attr('data-file') ?? '';
+    if (!raw || raw.startsWith('#') || raw.startsWith('javascript:')) return;
+    let url: URL;
+    try {
+      url = new URL(raw, base);
+    } catch {
+      return;
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+    url.hash = '';
+    const ext = fileExtOf(url);
+    if (!ext || seen.has(url.href) || fileLinks.length >= MAX_FILE_LINKS) return;
+    seen.add(url.href);
+    const name = ($(el).attr('data-name') ?? $(el).text()).replace(/\s+/g, ' ').trim();
+    fileLinks.push({ url: url.href, text: name.slice(0, 300), ext });
+  });
   const linkNext = $('link[rel="next"]').attr('href');
   if (!nextPageUrl && linkNext) {
     try {
