@@ -37,3 +37,16 @@ export function costUsd(model: string, usage: UsageLike): number | null {
     1_000_000;
   return Math.round(cost * 100_000) / 100_000;
 }
+
+// Embeddingi Voyage AI (ADR-004): USD za 1M tokenów wejścia. DO WERYFIKACJI w cenniku Voyage przed pilotażem.
+export const EMBED_PRICES: Record<string, number> = {
+  'voyage-3.5': 0.06,
+  'voyage-3.5-lite': 0.02,
+};
+
+export function embedCostUsd(model: string, tokens: number): number | null {
+  const price = EMBED_PRICES[model];
+  if (price === undefined) return null;
+  return Math.round(((tokens * price) / 1_000_000) * 100_000) / 100_000;
+}
+
