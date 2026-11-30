@@ -2074,6 +2074,7 @@ export type Database = {
       };
       alert_record_error: { Args: { p_error: string; p_key: string }; Returns: undefined };
       archive_expired_calls: { Args: Record<PropertyKey, never>; Returns: number };
+      enqueue_due_sources: { Args: { p_limit?: number }; Returns: number };
       has_platform_role: { Args: { p_role: Database['public']['Enums']['platform_role'] }; Returns: boolean };
       is_org_member: { Args: { p_org: string }; Returns: boolean };
       pipeline_health_snapshot: { Args: Record<PropertyKey, never>; Returns: undefined };
