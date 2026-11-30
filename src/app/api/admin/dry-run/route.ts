@@ -3,6 +3,7 @@ import { fetchAndNormalize } from '@/lib/crawl/crawl-source';
 import { CrawlFetchError } from '@/lib/crawl/fetch';
 import { signalCounts } from '@/lib/crawl/normalize';
 import { findCallNumbers } from '@/lib/calls/call-number';
+import { load } from 'cheerio';
 
 // GET /api/admin/dry-run?url=… — próbny crawl BEZ zapisu (checklista źródła, docs/03 §2 pkt 5).
 // Dostęp: zalogowany z rolą verifier/admin. Na deploymentach preview — także przez ochronę Vercel
@@ -18,7 +19,9 @@ async function authorized(): Promise<boolean> {
 
 export async function GET(request: Request): Promise<Response> {
   if (!(await authorized())) return Response.json({ error: 'forbidden' }, { status: 403 });
-  const url = new URL(request.url).searchParams.get('url');
+  const params = new URL(request.url).searchParams;
+  const url = params.get('url');
+  const debugDownloads = params.get('debug') === 'downloads';
   if (!url) return Response.json({ error: 'missing url' }, { status: 400 });
   const started = Date.now();
   try {
@@ -50,6 +53,8 @@ export async function GET(request: Request): Promise<Response> {
       textSample: r.text.slice(0, 4000),
       // diagnoza stron renderowanych JS / bramek anty-bot: surowy początek HTML, gdy tekstu prawie nie ma
       rawHead: r.text.length < 200 ? r.html.slice(0, 1500) : undefined,
+      // ?debug=downloads — surowy HTML elementów „Pobierz/Download” (do dopasowania selektorów linków do plików)
+      downloads: debugDownloads ? downloadElements(r.html) : undefined,
       ms: Date.now() - started,
     });
   } catch (e) {
@@ -60,3 +65,16 @@ export async function GET(request: Request): Promise<Response> {
     );
   }
 }
+
+function downloadElements(html: string): string[] {
+  const $ = load(html);
+  const out: string[] = [];
+  $('a, button, [data-url], [data-href], [data-file]').each((_, el) => {
+    if (out.length >= 12) return;
+    const node = $(el);
+    if (!/pobierz|download/i.test(node.text() + ' ' + (node.attr('aria-label') ?? ''))) return;
+    out.push(($.html(node.parent()) ?? '').replace(/\s+/g, ' ').slice(0, 700));
+  });
+  return out;
+}
+
