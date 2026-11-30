@@ -48,6 +48,8 @@ export async function GET(request: Request): Promise<Response> {
       callNumbers: findCallNumbers(r.text).slice(0, 20),
       fileLinks: r.fileLinks,
       textSample: r.text.slice(0, 4000),
+      // diagnoza stron renderowanych JS / bramek anty-bot: surowy początek HTML, gdy tekstu prawie nie ma
+      rawHead: r.text.length < 200 ? r.html.slice(0, 1500) : undefined,
       ms: Date.now() - started,
     });
   } catch (e) {
