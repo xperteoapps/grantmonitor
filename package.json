@@ -26,7 +26,7 @@
     "seed:sources": "tsx scripts/seed-sources.ts",
     "ai:selftest": "tsx scripts/ai-selftest.ts",
     "format": "prettier --write .",
-    "db:start": "supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,storage-api,postgres-meta,supavisor",
+    "db:start": "supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,supavisor",
     "db:reset": "supabase db reset"
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "@sentry/nextjs": "^11.20.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
+    "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "next": "16.4.6",
