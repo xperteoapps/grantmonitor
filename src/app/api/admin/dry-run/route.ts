@@ -73,7 +73,9 @@ function downloadElements(html: string): string[] {
     if (out.length >= 12) return;
     const node = $(el);
     if (!/pobierz|download/i.test(node.text() + ' ' + (node.attr('aria-label') ?? ''))) return;
-    out.push(($.html(node.parent()) ?? '').replace(/\s+/g, ' ').slice(0, 700));
+    const box = node.parent().parent().clone();
+    box.find('svg, path, img').remove();
+    out.push(($.html(box) ?? '').replace(/\s+/g, ' ').slice(0, 1500));
   });
   return out;
 }
