@@ -5,8 +5,8 @@ import { supabaseServer } from '@/lib/supabase/server';
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
-  const rawNext = url.searchParams.get('next') ?? '/app/admin/health';
-  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/app/admin/health';
+  const rawNext = url.searchParams.get('next') ?? '/app/admin/zrodla';
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/app/admin/zrodla';
   if (code) {
     const supabase = await supabaseServer();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
